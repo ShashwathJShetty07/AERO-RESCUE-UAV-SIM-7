@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Drone Disaster Rescue & Emergency Response Simulator</title>
+    <meta name="description" content="Interactive 3D Drone Disaster Rescue & Emergency Response Simulator built with C and WebGL. Autonomous search and rescue UAV operations in catastrophic urban disaster zones.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="sim-container">
+        <!-- 3D Canvas -->
+        <div id="canvas-wrapper"></div>
+
+        <!-- FLIR Thermal Vision Screen Filter Overlay -->
+        <div id="thermal-overlay" class="hidden"></div>
+
+        <!-- Glassmorphic HUD System -->
+        <div id="hud-overlay">
+            <!-- Top Avionics Header -->
+            <header id="hud-header" class="glass-panel">
+                <div class="hud-brand">
+                    <div class="status-pulse"></div>
+                    <div>
+                        <h1 class="hud-title">AERO-RESCUE UAV <span>SIM-7</span></h1>
+                        <span class="hud-subtitle">COMPUTER GRAPHICS SIMULATION • C & OPENGL ARCHITECTURE</span>
+                    </div>
+                </div>
+
+                <!-- Mission Objective Center Banner -->
+                <div id="mission-banner" class="mission-banner">
+                    <span id="mission-tag" class="tag-badge">MISSION 1</span>
+                    <span id="mission-text">AIRLIFT 4 ROOFTOP SURVIVORS & DROP EMERGENCY MEDICAL KITS</span>
+                </div>
+
+                <!-- Mission Telemetry & Timer -->
+                <div class="hud-top-stats">
+                    <div class="stat-pill">
+                        <span class="stat-label">TIME REMAINING</span>
+                        <span id="hud-timer" class="stat-value mono">06:00</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-label">SCORE</span>
+                        <span id="hud-score" class="stat-value mono score-glow">0000</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Flight Telemetry Instruments (Left & Right Tapes) -->
+            <div id="telemetry-left" class="tape-hud">
+                <div class="tape-box">
+                    <span class="tape-label">AIRSPEED</span>
+                    <span id="tape-speed" class="tape-value">00.0</span>
+                    <span class="tape-unit">KM/H</span>
+                </div>
+                <div class="tape-box">
+                    <span class="tape-label">THROTTLE</span>
+                    <div class="bar-meter vertical">
+                        <div id="throttle-fill" class="bar-meter-fill" style="height: 50%;"></div>
+                    </div>
+                    <span id="tape-throttle" class="tape-unit">50%</span>
+                </div>
+            </div>
+
+            <!-- Pitch Ladder & Crosshair Reticle (Center) -->
+            <div id="hud-center-flight-director">
+                <div id="crosshair" class="crosshair-reticle">
+                    <div class="reticle-dot"></div>
+                    <div class="reticle-circle"></div>
+                    <div class="reticle-box"></div>
+                </div>
+                <!-- Artificial Horizon Line -->
+                <div id="artificial-horizon">
+                    <div class="horizon-line left"></div>
+                    <div class="horizon-gap"></div>
+                    <div class="horizon-line right"></div>
+                </div>
+                <!-- Obstacle Proximity Warning -->
+                <div id="collision-warning" class="warning-banner hidden">
+                    ⚠️ TERRAIN / OBSTACLE PROXIMITY ALERT!
+                </div>
+
+                <!-- Danger Location Detected Alert Banner -->
+                <div id="danger-alert" class="danger-banner hidden">
+                    <div class="danger-icon-pulse">⚠️</div>
+                    <div class="danger-info">
+                        <div class="danger-title">RADAR ALERT: HAZARD DETECTED</div>
+                        <div id="danger-desc" class="danger-desc">Active Inferno Zone within UAV operational radius</div>
+                    </div>
+                    <button id="btn-quick-autopilot" class="btn-engage-ap">⚡ Engage Autopilot [P]</button>
+                </div>
+
+                <!-- AI Autopilot Flight Director Banner -->
+                <div id="autopilot-hud" class="autopilot-banner hidden">
+                    <div class="ap-badge-row">
+                        <span class="ap-indicator-dot"></span>
+                        <span class="ap-title">AI AUTOPILOT ENGAGED</span>
+                        <span id="ap-phase-badge" class="ap-phase-tag">NAVIGATING</span>
+                    </div>
+                    <div class="ap-telemetry-row">
+                        <div class="ap-item"><span class="ap-lbl">TARGET:</span> <span id="ap-target-text" class="ap-val">INFERNO ZONE #1</span></div>
+                        <div class="ap-item"><span class="ap-lbl">RANGE:</span> <span id="ap-range-text" class="ap-val mono">38.2m</span></div>
+                        <div class="ap-item"><span class="ap-lbl">ACTION:</span> <span id="ap-action-text" class="ap-val ap-action-glow">APPROACHING DANGER COORDINATES</span></div>
+                    </div>
+                    <div class="ap-override-hint">PRESS [P] OR USE FLIGHT CONTROLS TO DISENGAGE</div>
+                </div>
+            </div>
+
+            <div id="telemetry-right" class="tape-hud">
+                <div class="tape-box">
+                    <span class="tape-label">ALTITUDE (AGL)</span>
+                    <span id="tape-alt" class="tape-value">15.5</span>
+                    <span class="tape-unit">METERS</span>
+                </div>
+                <div class="tape-box">
+                    <span class="tape-label">HEADING</span>
+                    <span id="tape-heading" class="tape-value">000°</span>
+                    <span class="tape-unit">COMPASS</span>
+                </div>
+            </div>
+
+            <!-- Bottom Left: UAV Diagnostics & Payload Bay -->
+            <div id="uav-diagnostics" class="glass-panel">
+                <div class="panel-section-title">UAV AVIONICS & PAYLOAD</div>
+                
+                <!-- Battery Gauge -->
+                <div class="gauge-row">
+                    <span class="gauge-name">BATTERY</span>
+                    <div class="bar-meter horizontal">
+                        <div id="battery-fill" class="bar-meter-fill battery-high" style="width: 100%;"></div>
+                    </div>
+                    <span id="battery-text" class="mono">100%</span>
+                </div>
+
+                <!-- Payloads Status -->
+                <div class="payload-grid">
+                    <div class="payload-card">
+                        <div class="payload-icon med-icon">✚</div>
+                        <div>
+                            <div class="payload-title">MED KITS [KEY 1]</div>
+                            <div id="med-count" class="payload-qty">4 AVAILABLE</div>
+                        </div>
+                    </div>
+                    <div class="payload-card">
+                        <div class="payload-icon foam-icon">💧</div>
+                        <div>
+                            <div class="payload-title">FOAM BOMBS [KEY 2]</div>
+                            <div id="foam-count" class="payload-qty">4 AVAILABLE</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Winch & Searchlight Status -->
+                <div class="status-switches">
+                    <div id="winch-badge" class="badge">WINCH: STOWED [SPACE]</div>
+                    <div id="spotlight-badge" class="badge">SPOTLIGHT: OFF [L]</div>
+                    <div id="flir-badge" class="badge">FLIR: OFF [T]</div>
+                    <div id="autopilot-badge" class="badge ap-badge-status">AUTOPILOT: OFF [P]</div>
+                </div>
+            </div>
+
+            <!-- Bottom Right: Tactical 360° Radar Minimap -->
+            <div id="radar-container" class="glass-panel">
+                <div class="radar-header">
+                    <div class="radar-title-group">
+                        <span>TACTICAL RADAR (360°)</span>
+                        <span id="radar-threat-tag" class="threat-tag">3 DANGERS</span>
+                    </div>
+                    <span id="cam-mode-tag" class="mode-tag">CAM: CHASE</span>
+                </div>
+                <div class="radar-circle" id="radar-circle-area">
+                    <div class="radar-sweep"></div>
+                    <div class="radar-ring r1"></div>
+                    <div class="radar-ring r2"></div>
+                    <div class="radar-crosshair-h"></div>
+                    <div class="radar-crosshair-v"></div>
+                    
+                    <!-- SVG Overlay for Autopilot Tactical Flight Vector Line -->
+                    <svg id="radar-vector-svg" class="radar-svg-overlay"></svg>
+
+                    <!-- Dynamic Radar Blips -->
+                    <div id="radar-blips"></div>
+                    <!-- Center Drone Indicator -->
+                    <div id="radar-drone-pointer" class="radar-center-drone">▲</div>
+                </div>
+                <div class="radar-footer-hint">CLICK DANGER BLIP TO AUTO-ENGAGE</div>
+            </div>
+
+            <!-- Controls Help Modal -->
+            <div id="help-modal" class="glass-panel modal hidden">
+                <div class="modal-header">
+                    <h2>🎮 SIMULATOR FLIGHT CONTROLS & MANUAL</h2>
+                    <button id="btn-close-help" class="btn-icon">✕</button>
+                </div>
+                <div class="controls-grid">
+                    <div class="control-item"><kbd>W</kbd> / <kbd>S</kbd> <span>Pitch Forward / Backward</span></div>
+                    <div class="control-item"><kbd>A</kbd> / <kbd>D</kbd> <span>Bank Roll Left / Right</span></div>
+                    <div class="control-item"><kbd>◄</kbd> / <kbd>►</kbd> <span>Rotate Yaw Heading Left/Right</span></div>
+                    <div class="control-item"><kbd>Shift</kbd> / <kbd>Ctrl</kbd> <span>Throttle Ascend / Descend</span></div>
+                    <div class="control-item"><kbd>P</kbd> <span><b>Toggle AI Autopilot</b> (Auto-Navigates, Rescues & Suppresses Hazards)</span></div>
+                    <div class="control-item"><kbd>1</kbd> <span>Drop Emergency Medical Aid Kit (with Parachute)</span></div>
+                    <div class="control-item"><kbd>2</kbd> <span>Drop Fire Extinguishing Foam Suppressant Bomb</span></div>
+                    <div class="control-item"><kbd>Space</kbd> <span>Deploy / Retract Rescue Winch Hoist Cable</span></div>
+                    <div class="control-item"><kbd>C</kbd> <span>Cycle Cameras: Chase ➔ FPV ➔ Downward FLIR ➔ Orbit</span></div>
+                    <div class="control-item"><kbd>L</kbd> <span>Toggle High-Power Searchlight Spotlight</span></div>
+                    <div class="control-item"><kbd>T</kbd> <span>Toggle FLIR Thermal Night-Vision Sensor</span></div>
+                    <div class="control-item"><kbd>F1</kbd> / <kbd>F2</kbd> / <kbd>F3</kbd> <span>Select Mission 1, 2, or 3</span></div>
+                    <div class="control-item"><kbd>R</kbd> <span>Reset Simulator to Hospital Base Helipad</span></div>
+                </div>
+            </div>
+
+            <!-- Mission Selection Dock & Action Bar -->
+            <footer id="hud-footer">
+                <div class="quick-actions">
+                    <button id="btn-mission-1" class="btn-action active">Mission 1: Flood Airlift</button>
+                    <button id="btn-mission-2" class="btn-action">Mission 2: Inferno Suppression</button>
+                    <button id="btn-mission-3" class="btn-action">Mission 3: Night FLIR Search</button>
+                    <button id="btn-autopilot" class="btn-action btn-autopilot">🤖 Autopilot (P)</button>
+                    <button id="btn-drop-med" class="btn-action btn-accent">✚ Drop Med Kit</button>
+                    <button id="btn-drop-foam" class="btn-action btn-danger">💧 Drop Foam</button>
+                    <button id="btn-winch" class="btn-action btn-warning">⚓ Winch Hoist</button>
+                    <button id="btn-cam" class="btn-action">📷 Camera (C)</button>
+                    <button id="btn-help" class="btn-action">❓ Controls (H)</button>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- WebGL Simulator Engine -->
+    <script src="web_sim.js"></script>
+</body>
+</html>

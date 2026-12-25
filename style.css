@@ -1,0 +1,967 @@
+:root {
+    --bg-dark: #070a0f;
+    --hud-green: #00ff88;
+    --hud-cyan: #06b6d4;
+    --hud-amber: #f59e0b;
+    --hud-red: #ef4444;
+    --hud-blue: #3b82f6;
+    --glass-bg: rgba(10, 15, 25, 0.72);
+    --glass-border: rgba(0, 255, 136, 0.25);
+    --glass-blur: blur(14px);
+    --font-ui: 'Outfit', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+}
+
+body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-dark);
+    font-family: var(--font-ui);
+    color: #e2e8f0;
+}
+
+#sim-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#canvas-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+/* FLIR Thermal Night-Vision Screen Filter */
+#thermal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, rgba(5, 46, 22, 0.45) 100%);
+    mix-blend-mode: color;
+    pointer-events: none;
+    z-index: 2;
+    box-shadow: inset 0 0 100px rgba(0, 255, 136, 0.35);
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Glassmorphism Panels */
+.glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(0, 255, 136, 0.05);
+}
+
+#hud-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 24px;
+}
+
+/* Top Avionics Header */
+#hud-header {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+}
+
+.hud-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.status-pulse {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--hud-green);
+    box-shadow: 0 0 14px var(--hud-green);
+    animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.2); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.hud-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #fff;
+}
+
+.hud-title span {
+    color: var(--hud-green);
+}
+
+.hud-subtitle {
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    color: #94a3b8;
+    letter-spacing: 1px;
+}
+
+.mission-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 8px 18px;
+    border-radius: 30px;
+    color: #fde68a;
+    font-weight: 600;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+    animation: glow-border 2s infinite alternate;
+}
+
+@keyframes glow-border {
+    from { border-color: rgba(245, 158, 11, 0.3); }
+    to { border-color: rgba(245, 158, 11, 0.8); }
+}
+
+.tag-badge {
+    background: var(--hud-amber);
+    color: #000;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 12px;
+}
+
+.hud-top-stats {
+    display: flex;
+    gap: 16px;
+}
+
+.stat-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.stat-label {
+    font-size: 0.65rem;
+    color: #94a3b8;
+    font-family: var(--font-mono);
+}
+
+.stat-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+.score-glow {
+    color: var(--hud-green);
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.4);
+}
+
+.mono {
+    font-family: var(--font-mono);
+}
+
+/* Flight Telemetry Tapes (Left & Right) */
+.tape-hud {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    pointer-events: none;
+}
+
+#telemetry-left {
+    left: 28px;
+}
+
+#telemetry-right {
+    right: 28px;
+    align-items: flex-end;
+}
+
+.tape-box {
+    background: rgba(10, 15, 25, 0.6);
+    backdrop-filter: blur(8px);
+    border-left: 3px solid var(--hud-green);
+    padding: 10px 16px;
+    border-radius: 4px;
+    min-width: 100px;
+}
+
+#telemetry-right .tape-box {
+    border-left: none;
+    border-right: 3px solid var(--hud-green);
+    text-align: right;
+}
+
+.tape-label {
+    font-size: 0.65rem;
+    color: #64748b;
+    font-family: var(--font-mono);
+    display: block;
+}
+
+.tape-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--hud-green);
+    font-family: var(--font-mono);
+    text-shadow: 0 0 8px rgba(0, 255, 136, 0.35);
+}
+
+.tape-unit {
+    font-size: 0.65rem;
+    color: #94a3b8;
+    margin-left: 4px;
+}
+
+/* Center Flight Director & Reticle */
+#hud-center-flight-director {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.crosshair-reticle {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border: 1px dashed rgba(0, 255, 136, 0.4);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reticle-dot {
+    width: 4px;
+    height: 4px;
+    background: var(--hud-green);
+    border-radius: 50%;
+    box-shadow: 0 0 6px var(--hud-green);
+}
+
+.reticle-circle {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--hud-green);
+    border-radius: 50%;
+}
+
+.reticle-box {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+/* Artificial Horizon */
+#artificial-horizon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 220px;
+    height: 2px;
+    margin-left: -110px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: transform 0.05s ease-out;
+}
+
+.horizon-line {
+    width: 75px;
+    height: 2px;
+    background: var(--hud-green);
+    box-shadow: 0 0 8px var(--hud-green);
+}
+
+.horizon-gap {
+    width: 70px;
+}
+
+.warning-banner {
+    position: absolute;
+    top: 50px;
+    background: rgba(239, 68, 68, 0.85);
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+    animation: flash 0.8s infinite;
+    z-index: 20;
+}
+
+/* Danger Location Detected Alert Banner */
+.danger-banner {
+    position: absolute;
+    top: 96px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: max-content;
+    max-width: 480px;
+    background: rgba(185, 28, 28, 0.90);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid rgba(248, 113, 113, 0.7);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 28px;
+    box-shadow: 0 0 25px rgba(239, 68, 68, 0.6), inset 0 0 15px rgba(254, 202, 202, 0.2);
+    animation: danger-pulse-alert 1.2s infinite alternate;
+    pointer-events: auto;
+    z-index: 20;
+}
+
+@keyframes danger-pulse-alert {
+    0% { transform: translateY(0) scale(1); box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+    100% { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 30px rgba(239, 68, 68, 0.8); }
+}
+
+.danger-icon-pulse {
+    font-size: 1.25rem;
+    animation: bounce 0.8s infinite;
+}
+
+.danger-info {
+    text-align: left;
+}
+
+.danger-title {
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #fee2e2;
+}
+
+.danger-desc {
+    font-size: 0.7rem;
+    color: #fecaca;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.btn-engage-ap {
+    background: #ffffff;
+    color: #991b1b;
+    border: none;
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 7px 16px;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn-engage-ap:hover {
+    background: #fef08a;
+    color: #854d0e;
+    transform: scale(1.05);
+}
+
+/* AI Autopilot Flight Director Banner */
+.autopilot-banner {
+    position: absolute;
+    top: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: max-content;
+    min-width: 360px;
+    background: rgba(10, 24, 30, 0.92);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid rgba(0, 255, 136, 0.6);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 18px;
+    box-shadow: 0 0 30px rgba(0, 255, 136, 0.35), inset 0 0 20px rgba(0, 255, 136, 0.1);
+    pointer-events: auto;
+    z-index: 25;
+    animation: ap-glow 2s infinite alternate;
+}
+
+@keyframes ap-glow {
+    0% { border-color: rgba(0, 255, 136, 0.4); box-shadow: 0 0 15px rgba(0, 255, 136, 0.2); }
+    100% { border-color: rgba(6, 182, 212, 0.8); box-shadow: 0 0 30px rgba(6, 182, 212, 0.5); }
+}
+
+.ap-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ap-indicator-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--hud-green);
+    box-shadow: 0 0 10px var(--hud-green);
+    animation: flash 0.6s infinite;
+}
+
+.ap-title {
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    color: #ecfdf5;
+}
+
+.ap-phase-tag {
+    background: rgba(0, 255, 136, 0.2);
+    border: 1px solid var(--hud-green);
+    color: var(--hud-green);
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 10px;
+    text-transform: uppercase;
+}
+
+.ap-telemetry-row {
+    display: flex;
+    gap: 16px;
+    font-size: 0.72rem;
+    margin-bottom: 4px;
+}
+
+.ap-item .ap-lbl {
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.ap-item .ap-val {
+    color: #fff;
+    font-weight: 700;
+}
+
+.ap-action-glow {
+    color: var(--hud-cyan) !important;
+    text-shadow: 0 0 8px rgba(6, 182, 212, 0.8);
+}
+
+.ap-override-hint {
+    font-size: 0.62rem;
+    color: #64748b;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+}
+
+@keyframes flash {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.96); }
+}
+
+/* UAV Diagnostics (Bottom Left) */
+#uav-diagnostics {
+    pointer-events: auto;
+    position: absolute;
+    bottom: 80px;
+    left: 28px;
+    padding: 16px 20px;
+    width: 280px;
+}
+
+.panel-section-title {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+}
+
+.gauge-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.gauge-name {
+    font-size: 0.7rem;
+    color: #cbd5e1;
+    font-family: var(--font-mono);
+    width: 60px;
+}
+
+.bar-meter {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.bar-meter.horizontal {
+    flex: 1;
+    height: 8px;
+}
+
+.bar-meter.vertical {
+    width: 10px;
+    height: 80px;
+    margin: 8px auto;
+}
+
+.bar-meter-fill {
+    background: var(--hud-green);
+    height: 100%;
+    transition: width 0.3s, height 0.3s;
+    border-radius: 4px;
+}
+
+.battery-high { background: var(--hud-green); }
+.battery-mid { background: var(--hud-amber); }
+.battery-low { background: var(--hud-red); }
+
+.payload-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.payload-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.payload-icon {
+    font-size: 1.2rem;
+}
+
+.payload-title {
+    font-size: 0.65rem;
+    color: #94a3b8;
+}
+
+.payload-qty {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #fff;
+    font-family: var(--font-mono);
+}
+
+.status-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.badge {
+    background: rgba(255, 255, 255, 0.06);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    color: #94a3b8;
+    border-left: 2px solid #64748b;
+}
+
+.badge.active {
+    border-left-color: var(--hud-green);
+    color: var(--hud-green);
+    background: rgba(0, 255, 136, 0.08);
+}
+
+/* Tactical Radar (Bottom Right) */
+#radar-container {
+    pointer-events: auto;
+    position: absolute;
+    bottom: 80px;
+    right: 28px;
+    padding: 12px;
+    width: 180px;
+    height: 205px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.radar-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.6rem;
+    color: #64748b;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+}
+
+.radar-title-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.threat-tag {
+    background: rgba(239, 68, 68, 0.25);
+    border: 1px solid rgba(239, 68, 68, 0.7);
+    color: #fca5a5;
+    padding: 1px 5px;
+    border-radius: 8px;
+    font-size: 0.55rem;
+    font-weight: 700;
+    animation: flash 1s infinite;
+}
+
+.threat-tag.zero {
+    background: rgba(0, 255, 136, 0.15);
+    border-color: rgba(0, 255, 136, 0.5);
+    color: var(--hud-green);
+    animation: none;
+}
+
+.mode-tag {
+    color: var(--hud-green);
+}
+
+.radar-circle {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 255, 136, 0.35);
+    background: radial-gradient(circle, rgba(0, 255, 136, 0.04) 0%, rgba(5, 15, 25, 0.65) 100%);
+    overflow: hidden;
+    cursor: crosshair;
+}
+
+.radar-svg-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.radar-footer-hint {
+    margin-top: 6px;
+    font-size: 0.56rem;
+    color: #64748b;
+    font-family: var(--font-mono);
+    letter-spacing: 0.5px;
+}
+
+.radar-sweep {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(0, 255, 136, 0.3) 0deg, transparent 60deg);
+    animation: sweep 3s linear infinite;
+}
+
+@keyframes sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.radar-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1px dashed rgba(0, 255, 136, 0.2);
+}
+
+.radar-ring.r1 { width: 50%; height: 50%; }
+.radar-ring.r2 { width: 85%; height: 85%; }
+
+.radar-crosshair-h {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: rgba(0, 255, 136, 0.2);
+}
+
+.radar-crosshair-v {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 1px;
+    height: 100%;
+    background: rgba(0, 255, 136, 0.2);
+}
+
+.radar-center-drone {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    font-size: 10px;
+    z-index: 5;
+    transition: transform 0.1s;
+}
+
+/* Dynamic Radar Blips with Danger Pulse & Lock */
+.radar-blip {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 6px currentColor;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    z-index: 6;
+}
+
+.radar-blip:hover {
+    transform: translate(-50%, -50%) scale(1.9);
+    box-shadow: 0 0 12px currentColor;
+}
+
+/* Pulsing Danger Waves around Hazard Blips on Radar */
+.radar-blip.danger-pulse::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    transform: translate(-50%, -50%);
+    animation: radar-danger-ping 1.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+    pointer-events: none;
+}
+
+@keyframes radar-danger-ping {
+    0% { width: 6px; height: 6px; opacity: 1; }
+    100% { width: 26px; height: 26px; opacity: 0; }
+}
+
+/* Tactical Target Lock Reticle on Radar */
+.radar-target-lock {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 1.5px dashed var(--hud-cyan);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: rotate-lock 4s linear infinite;
+    pointer-events: none;
+    z-index: 7;
+}
+
+@keyframes rotate-lock {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.blip-survivor { color: var(--hud-amber); background: var(--hud-amber); }
+.blip-survivor-crit { color: var(--hud-red); background: var(--hud-red); }
+.blip-fire { color: #f97316; background: #f97316; }
+.blip-base { color: var(--hud-cyan); background: var(--hud-cyan); border-radius: 1px; }
+
+/* Bottom Action Dock */
+#hud-footer {
+    pointer-events: auto;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+.quick-actions {
+    display: flex;
+    gap: 8px;
+    background: rgba(10, 15, 25, 0.85);
+    backdrop-filter: var(--glass-blur);
+    padding: 8px 14px;
+    border-radius: 30px;
+    border: 1px solid var(--glass-border);
+}
+
+.btn-action {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-action:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.btn-action.active {
+    background: var(--hud-green);
+    color: #000;
+    border-color: var(--hud-green);
+    box-shadow: 0 0 12px rgba(0, 255, 136, 0.35);
+}
+
+.btn-autopilot {
+    color: var(--hud-green);
+    border-color: rgba(0, 255, 136, 0.4);
+    background: rgba(0, 255, 136, 0.08);
+}
+
+.btn-autopilot:hover {
+    background: rgba(0, 255, 136, 0.2);
+    box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+}
+
+.btn-autopilot.active {
+    background: linear-gradient(135deg, rgba(0, 255, 136, 0.9), rgba(6, 182, 212, 0.9));
+    color: #05101a;
+    font-weight: 800;
+    border-color: #fff;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.8);
+    animation: ap-btn-pulse 1.5s infinite alternate;
+}
+
+@keyframes ap-btn-pulse {
+    0% { transform: translateY(-2px) scale(1); box-shadow: 0 0 12px rgba(0, 255, 136, 0.5); }
+    100% { transform: translateY(-2px) scale(1.06); box-shadow: 0 0 24px rgba(6, 182, 212, 0.9); }
+}
+
+.badge.ap-badge-status.active {
+    border-left-color: var(--hud-cyan);
+    color: var(--hud-cyan);
+    background: rgba(6, 182, 212, 0.12);
+}
+
+.btn-accent {
+    color: var(--hud-cyan);
+    border-color: rgba(6, 182, 212, 0.4);
+}
+
+.btn-danger {
+    color: var(--hud-red);
+    border-color: rgba(239, 68, 68, 0.4);
+}
+
+.btn-warning {
+    color: var(--hud-amber);
+    border-color: rgba(245, 158, 11, 0.4);
+}
+
+/* Modal Help Window */
+.modal {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 580px;
+    padding: 24px;
+    z-index: 100;
+    pointer-events: auto;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 12px;
+}
+
+.modal-header h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--hud-green);
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+
+.btn-icon:hover { color: #fff; }
+
+.controls-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.control-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+}
+
+kbd {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: var(--font-mono);
+    color: var(--hud-green);
+    font-size: 0.75rem;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
